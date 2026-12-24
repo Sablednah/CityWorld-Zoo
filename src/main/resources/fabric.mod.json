@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["Sablednah"],
+  "contact": { "homepage": "https://sablecraft.co.uk/cityworld-zoo/", "sources": "https://github.com/Sablednah/CityWorld-Zoo", "issues": "https://github.com/Sablednah/CityWorld-Zoo/issues" },
+  "license": "${mod_license}",
+  "icon": "cityworld_zoo-icon.png",
+  "environment": "*",
+  "entrypoints": { "main": ["com.sablednah.cityworldzoo.ZooMod"], "client": ["com.sablednah.cityworldzoo.client.ZooClient"] },
+  "depends": { "fabricloader": ">=0.16", "fabric-api": "*", "minecraft": "${fabric_minecraft_version_range}", "java": ">=25" },
+  "suggests": { "cityworld": "*" }
+}
