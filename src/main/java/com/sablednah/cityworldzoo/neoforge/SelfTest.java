@@ -32,10 +32,10 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.neoforged.fml.ModList;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * Headless checks on {@code ./gradlew runServer -Pselftest}: every species exists with the attributes the
+ * Headless checks on {@code ./gradlew runSelfTest} (a production Fabric server): every species exists with the attributes the
  * family's other mods rely on, its egg makes it, its files are in the jar, the commands parse AND execute,
  * and nothing overrides {@code finalizeSpawn} (the worldgen-thread rule). Prints every FAILED line, then a
  * verdict. Calls the real code, never a re-derivation.
@@ -126,12 +126,14 @@ public final class SelfTest {
             }
         }
 
-        // Natural spawning: the modifier type is registered, its data file names it, every species has a config
-        // entry, and the default biome lists are real tags.
-        check("biome modifier type cityworld_zoo:natural_spawns is registered",
-                net.neoforged.neoforge.registries.NeoForgeRegistries.BIOME_MODIFIER_SERIALIZERS.containsKey(ZooEntities.id("natural_spawns")));
-        JsonObject modifier = json("/data/cityworld_zoo/neoforge/biome_modifier/natural_spawns.json");
-        check("the natural_spawns data file names the type", modifier != null && "cityworld_zoo:natural_spawns".equals(modifier.get("type").getAsString()));
+        // Natural spawning: the biome modification has run (the savanna's own spawn list holds a giraffe and no tiger,
+        // the jungle's a tiger and no giraffe), every species has a config entry, and the default biome lists are
+        // real tags.
+        check("the savanna's spawn list has a giraffe and no tiger", spawnsIn(server, net.minecraft.world.level.biome.Biomes.SAVANNA, ZooEntities.GIRAFFE.entityType())
+                && !spawnsIn(server, net.minecraft.world.level.biome.Biomes.SAVANNA, ZooEntities.TIGER.entityType()));
+        check("the jungle's spawn list has a tiger and no giraffe", spawnsIn(server, net.minecraft.world.level.biome.Biomes.JUNGLE, ZooEntities.TIGER.entityType())
+                && !spawnsIn(server, net.minecraft.world.level.biome.Biomes.JUNGLE, ZooEntities.GIRAFFE.entityType()));
+        check("the config file was written", java.nio.file.Files.exists(FabricLoader.getInstance().getConfigDir().resolve("cityworld_zoo-common.toml")));
         for (var s : ZooEntities.ALL) {
             var c = com.sablednah.cityworldzoo.ZooConfig.SPAWNS.get(s.id());
             check(s.id() + " has a spawn config", c != null);
@@ -153,14 +155,21 @@ public final class SelfTest {
         check("the jungle does not", !server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME)
                 .get(net.minecraft.world.level.biome.Biomes.JUNGLE).map(h -> com.sablednah.cityworldzoo.neoforge.ZooSpawns.matches(h, java.util.List.of("#minecraft:is_savanna"))).orElse(true));
 
-        // The worldgen-thread rule, as a guard: no species and not the base may override finalizeSpawn.
+        // The worldgen-thread rule, as a guard: no species and not the base may override finalizeSpawn. The method
+        // is found on Mob by its parameter types, never by its name: a production Fabric server runs intermediary
+        // names (method_NNNN), where a lookup by "finalizeSpawn" finds nothing and the guard would pass blind.
+        Class<?>[] finalizeSpawn = { ServerLevelAccessor.class, DifficultyInstance.class, EntitySpawnReason.class, SpawnGroupData.class };
+        String finalizeName = null;
+        for (var m : Mob.class.getDeclaredMethods())
+            if (java.util.Arrays.equals(m.getParameterTypes(), finalizeSpawn) && m.getReturnType() == SpawnGroupData.class) finalizeName = m.getName();
+        check("Mob's finalizeSpawn is found by its parameter types (the guard below can fire)", finalizeName != null);
         List<Class<?>> classes = new ArrayList<>();
         classes.add(ZooAnimal.class);
         for (var s : ZooEntities.ALL) classes.add(s.entityType().getBaseClass());
         for (Class<?> c : classes) {
             boolean overrides;
             try {
-                c.getDeclaredMethod("finalizeSpawn", ServerLevelAccessor.class, DifficultyInstance.class, EntitySpawnReason.class, SpawnGroupData.class);
+                c.getDeclaredMethod(String.valueOf(finalizeName), finalizeSpawn);
                 overrides = true;
             } catch (NoSuchMethodException e) {
                 overrides = false;
@@ -168,8 +177,8 @@ public final class SelfTest {
             check(c.getSimpleName() + " does not override finalizeSpawn (CityWorld spawns it on a worldgen thread)", !overrides);
         }
 
-        // CityWorld's catalog, when CityWorld is in run-mc26.2/mods: every animal of ours must be in it.
-        if (ModList.get().isLoaded("cityworld")) {
+        // CityWorld's catalog, when CityWorld's jar is beside this one: every animal of ours must be in it.
+        if (FabricLoader.getInstance().isModLoaded("cityworld")) {
             try {
                 Class<?> catalog = Class.forName("me.daddychurchill.CityWorld.worldgen.ZooCatalog");
                 List<?> entries = (List<?>) catalog.getMethod("entries").invoke(null);
@@ -181,7 +190,7 @@ public final class SelfTest {
                 FAILURES.add("CityWorld is loaded but its ZooCatalog could not be read: " + e);
             }
         } else {
-            ZooMod.LOGGER.info("CityWorld: Zoo SelfTest: CityWorld is not loaded -- the catalog check is skipped (copy its jar into run-mc26.2/mods to run it)");
+            ZooMod.LOGGER.info("CityWorld: Zoo SelfTest: CityWorld is not loaded -- the catalog check is skipped (gradle.properties' cityworld_jar names the jar that runs it)");
         }
 
         // Commands: parse AND execute, and a bad one must be refused.
@@ -235,6 +244,15 @@ public final class SelfTest {
                 && resource("/assets/cityworld_zoo/models/item/" + s.id() + "_spawn_egg.json")
                 && resource("/assets/cityworld_zoo/textures/item/" + s.id() + "_spawn_egg.png"));
         check(id + " has an entity texture", resource("/assets/cityworld_zoo/textures/entity/" + s.id() + ".png"));
+    }
+
+    /** Whether a biome's own creature spawn list, as the server holds it, has this type. */
+    private static boolean spawnsIn(MinecraftServer server, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> biome, EntityType<?> type) {
+        return server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME).get(biome)
+                // 26.3: a biome's spawn lists are one of its environment attributes
+                .map(h -> h.value().getAttributes().applyModifier(net.minecraft.world.attribute.EnvironmentAttributes.NATURAL_MOB_SPAWNS, net.minecraft.world.level.biome.MobSpawnSettings.EMPTY)
+                        .getMobsInCategory(net.minecraft.world.entity.MobCategory.CREATURE).unwrap().stream().anyMatch(d -> d.value().type() == type))
+                .orElse(false);
     }
 
     private static JsonObject LANG;

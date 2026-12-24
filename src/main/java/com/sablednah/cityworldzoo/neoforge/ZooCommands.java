@@ -18,7 +18,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
-import net.neoforged.fml.ModList;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * {@code /zoo}: administering the mod, nothing else. {@code status} says what is registered and which build
@@ -41,7 +41,7 @@ public final class ZooCommands {
 
     private static int status(CommandContext<CommandSourceStack> ctx) {
         long tagged = ZooEntities.ALL.stream().filter(s -> ZooEntities.isZooAnimal(s.entityType())).count();
-        boolean cityworld = ModList.get().isLoaded("cityworld");
+        boolean cityworld = FabricLoader.getInstance().isModLoaded("cityworld");
         ctx.getSource().sendSuccess(() -> Feedback.colored(Lang.fmt("msg.status",
                 "count", ZooEntities.ALL.size(), "tagged", tagged,
                 "cityworld", Lang.get(cityworld ? "msg.status.cityworld.present" : "msg.status.cityworld.absent"))), false);

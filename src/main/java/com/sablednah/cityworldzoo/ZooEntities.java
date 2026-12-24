@@ -13,25 +13,24 @@ import com.sablednah.cityworldzoo.entity.Tiger;
 import com.sablednah.cityworldzoo.entity.Zebra;
 import com.sablednah.cityworldzoo.entity.ZooAnimal;
 
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
-import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * The eight species: entity type, spawn egg, attributes and spawn placement, declared once each.
@@ -47,25 +46,25 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  */
 public final class ZooEntities {
 
-    private static final DeferredRegister.Entities ENTITIES = DeferredRegister.createEntities(ZooMod.MODID);
-    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ZooMod.MODID);
-
     public static final TagKey<EntityType<?>> ZOO_ANIMALS = TagKey.create(Registries.ENTITY_TYPE, id("zoo_animals"));
 
     /** One species: its id, type, spawn egg and the attribute set it is registered with. */
-    public record Species<T extends ZooAnimal>(String id, DeferredHolder<EntityType<?>, EntityType<T>> type,
-            DeferredItem<Item> egg, Supplier<AttributeSupplier.Builder> attributes) {
-        public EntityType<T> entityType() { return type.get(); }
+    public record Species<T extends ZooAnimal>(String id, EntityType<T> type,
+            Supplier<Item> egg, Supplier<AttributeSupplier.Builder> attributes) {
+        public EntityType<T> entityType() { return type; }
         public Identifier identifier() { return ZooEntities.id(id); }
     }
 
     private static <T extends ZooAnimal> Species<T> species(String id, EntityType.EntityFactory<T> factory,
             float width, float height, float eyeHeight, Supplier<AttributeSupplier.Builder> attributes) {
-        DeferredHolder<EntityType<?>, EntityType<T>> type = ENTITIES.registerEntityType(id, factory, MobCategory.CREATURE,
-                b -> b.sized(width, height).eyeHeight(eyeHeight).clientTrackingRange(10));
-        // Entity types register before items (vanilla's registry order), so the type is real here.
-        DeferredItem<Item> egg = ITEMS.registerItem(id + "_spawn_egg", SpawnEggItem::new, p -> p.spawnEgg(type.get()));
-        return new Species<>(id, type, egg, attributes);
+        // Registered here, as the class loads (ZooMod names it as the mod starts): Fabric registers straight into the
+        // game's registries, the type before the egg that needs it.
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(id));
+        EntityType<T> type = Registry.register(BuiltInRegistries.ENTITY_TYPE, key, EntityType.Builder.of(factory, MobCategory.CREATURE)
+                .sized(width, height).eyeHeight(eyeHeight).clientTrackingRange(10).build(key));
+        ResourceKey<Item> eggKey = ResourceKey.create(Registries.ITEM, id(id + "_spawn_egg"));
+        Item egg = Registry.register(BuiltInRegistries.ITEM, eggKey, new SpawnEggItem(new Item.Properties().setId(eggKey).spawnEgg(type)));
+        return new Species<>(id, type, () -> egg, attributes);
     }
 
     public static final Species<Giraffe> GIRAFFE = species("giraffe", Giraffe::new, 1.8F, 5.2F, 4.5F, Giraffe::createAttributes);
@@ -89,30 +88,20 @@ public final class ZooEntities {
         return Identifier.fromNamespaceAndPath(ZooMod.MODID, path);
     }
 
-    public static void register(IEventBus modBus) {
-        ENTITIES.register(modBus);
-        ITEMS.register(modBus);
-        modBus.addListener(ZooEntities::attributes);
-        modBus.addListener(ZooEntities::placements);
-        modBus.addListener(ZooEntities::creativeTabs);
+    /** Attributes, spawn placements and the creative tab. The types and eggs registered as this class loaded. */
+    public static void register() {
+        for (Species<? extends ZooAnimal> s : ALL) {
+            FabricDefaultAttributeRegistry.register(s.entityType(), s.attributes().get());
+            place(s);
+        }
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> {
+            for (Species<? extends ZooAnimal> s : ALL) entries.accept(s.egg().get());
+        });
     }
 
-    private static void attributes(EntityAttributeCreationEvent event) {
-        for (Species<? extends ZooAnimal> s : ALL) event.put(s.entityType(), s.attributes().get().build());
-    }
-
-    private static void placements(RegisterSpawnPlacementsEvent event) {
-        for (Species<? extends ZooAnimal> s : ALL) place(event, s);
-    }
-
-    private static <T extends ZooAnimal> void place(RegisterSpawnPlacementsEvent event, Species<T> s) {
-        event.register(s.entityType(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                Animal::checkAnimalSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
-    }
-
-    private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() != CreativeModeTabs.SPAWN_EGGS) return;
-        for (Species<? extends ZooAnimal> s : ALL) event.accept(s.egg().get());
+    private static <T extends ZooAnimal> void place(Species<T> s) {
+        SpawnPlacements.register(s.entityType(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Animal::checkAnimalSpawnRules);
     }
 
     private ZooEntities() {}
