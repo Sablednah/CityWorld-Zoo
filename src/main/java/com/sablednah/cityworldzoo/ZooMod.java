@@ -5,13 +5,8 @@ import com.sablednah.cityworldzoo.neoforge.ZooCommands;
 import com.sablednah.cityworldzoo.neoforge.ZooEvents;
 import com.sablednah.cityworldzoo.neoforge.ZooSpawns;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import org.slf4j.Logger;
 
 /**
@@ -27,19 +22,18 @@ import org.slf4j.Logger;
  * constructor or a {@code finalizeSpawn} may read the real level, or world creation deadlocks at
  * "Preparing spawn area". No species overrides {@code finalizeSpawn}; the self-test checks that.</p>
  */
-@Mod(ZooMod.MODID)
-public class ZooMod {
+public class ZooMod implements ModInitializer {
     public static final String MODID = "cityworld_zoo";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public ZooMod(IEventBus modEventBus, ModContainer modContainer) {
+    @Override
+    public void onInitialize() {
         LOGGER.info("CityWorld: Zoo {} initialising", BuildInfo.describe());
-        modContainer.registerConfig(ModConfig.Type.COMMON, ZooConfig.SPEC);
-        ZooEntities.register(modEventBus);
-        ZooSounds.register(modEventBus);
-        ZooSpawns.register(modEventBus);
-        NeoForge.EVENT_BUS.register(ZooEvents.class);
-        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> ZooCommands.register(event.getDispatcher()));
-        if (FMLEnvironment.dist.isClient()) com.sablednah.cityworldzoo.client.ZooClient.register(modEventBus);
+        ZooConfig.load();
+        ZooEntities.register();
+        ZooSounds.register();
+        ZooSpawns.register();
+        ZooEvents.register();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> ZooCommands.register(dispatcher));
     }
 }

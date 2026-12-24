@@ -1,20 +1,20 @@
 package com.sablednah.cityworldzoo.neoforge;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import com.sablednah.cityworldzoo.ZooConfig;
 
-/** Server lifecycle: messages load before the server opens; the self-test runs once it is up, when asked. */
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+
+/** Server lifecycle: config and messages load before the server opens; the self-test runs once it is up, when asked. */
 public final class ZooEvents {
 
-    @SubscribeEvent
-    public static void onAboutToStart(ServerAboutToStartEvent event) {
-        Lang.load();
-    }
-
-    @SubscribeEvent
-    public static void onStarted(ServerStartedEvent event) {
-        if (Boolean.getBoolean("cityworld_zoo.selftest")) SelfTest.run(event.getServer());
+    public static void register() {
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            ZooConfig.load();
+            Lang.load();
+        });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            if (Boolean.getBoolean("cityworld_zoo.selftest")) SelfTest.run(server);
+        });
     }
 
     private ZooEvents() {}

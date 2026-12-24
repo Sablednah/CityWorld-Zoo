@@ -11,7 +11,7 @@ import java.util.Set;
 
 import com.sablednah.cityworldzoo.ZooMod;
 
-import net.neoforged.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Every player-facing string the server sends, owner-editable in {@code config/cityworld_zoo/messages.yml}
@@ -60,7 +60,7 @@ public final class Lang {
         return DEFAULTS.size();
     }
 
-    private static Path dir() { return FMLPaths.CONFIGDIR.get().resolve(ZooMod.MODID); }
+    private static Path dir() { return FabricLoader.getInstance().getConfigDir().resolve(ZooMod.MODID); }
 
     public static synchronized void load() {
         Path path = dir().resolve("messages.yml");
