@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 — 2026-12-25
+
+Fabric joins: ten jars, one for NeoForge and one for Fabric on each of Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and
+26.3. A Fabric jar says so in its name (`+mc26.2-fabric`) and needs Fabric API. Nothing changes in play on a
+NeoForge server.
+
+- **Fabric versions.** The same eight animals, spawn eggs, sounds, behaviour, commands, natural spawning and
+  CityWorld zoo datapack (on Fabric CityWorld is 7.7.1 or newer, its first Fabric release; still optional). The
+  config is the same file with the same names, `config/cityworld_zoo-common.toml`; on Fabric it is read when the
+  server starts, so any change to it takes a restart.
+- The sound credits in the jar are now `sounds/credits.md`, in lower case: the capitals made Fabric log an
+  "Invalid path" error for the file each time a client started.
+
 ## 1.0.0 — 2026-10-15
 
 The first release, one jar per Minecraft line: 1.21.1 (NeoForge 21.1.251+), 1.21.11 (21.11.42+), 26.1.2

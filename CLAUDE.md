@@ -72,7 +72,7 @@ mods-menu icon and banner in `src/main/resources` and the page's `docs/wordmark-
 `tools/textures/paint.py` is only for a placeholder on a new species. Sounds are cut from Sable's Pixabay
 recordings by `tools/audio/clips.py` (its `CUTS` table is the record; the raw files live in `art/<animal>/sounds/` but are
 gitignored and were purged from history on 2026-10-15, because Pixabay's licence allows the cut clips in the jar
-but not redistributing its files; licence and sources in `assets/cityworld_zoo/sounds/CREDITS.md`, never ship
+but not redistributing its files; licence and sources in `assets/cityworld_zoo/sounds/credits.md`, never ship
 them as a sound pack). `ZooSounds` registers the events; `sounds.json` mixes shipped takes with
 vanilla events by reference. The self-test checks every event is registered, defined, subtitled and has
 its files.
@@ -107,6 +107,20 @@ with port 25575, and that line's CityWorld jar in `mods/`, all gitignored). Docs
 | `main` | 1.21.11 / 21.11.42 / 21 / 2.0.141 | `CameraRenderState` is in `client.renderer.state`, not `state.level`; `SpawnEggItem.getType(stack)` is an instance method. Deploys to the `MobHealth - Forge` instance, the family's 1.21.11 test instance. |
 | `mc1.21.1` | 1.21.1 / 21.1.251 / 21 / 2.0.141 | the big one (39 files): `ResourceLocation` for `Identifier`, jetbrains `@Nullable`, `DeferredRegister.create(Registries.ENTITY_TYPE)` + `EntityType.Builder`, `DeferredSpawnEggItem` with white tints over the same 32x32 egg models, `Mob.createMobAttributes()`, `type.create(level)`, `CompoundTag` save data, `hasImpulse`, `getEatingSound(stack)`, one-arg goal predicates, `addSpawn(cat, SpawnerData(type, weight, min, max))`, `FMLEnvironment.dist`. No render states: models extend `HierarchicalModel<Entity>` with the six-arg `setupAnim` and reset every part's pose themselves (26.2's `EntityModel` did it), reading tusked/climbing/sitting/browse off the entity; the four `*RenderState` classes and the special renderers are gone, `ZooRenderer` is a plain `MobRenderer` and babies are `poseStack.scale(0.5)` in `scale()`. `WalkAnimationState.update` has no position scale there, so the Stride cadence is applied in the models (`ZooAnimal.walkPosition`), and 1.21.1's renderer triples a baby's walk position where 26.2's does not, so each model divides it back. SnakeYAML must also be on `additionalRuntimeClasspath` for the dev run (the jar bundles it either way). |
 
+**Fabric lines (since 1.1.0, ported by the CityWorld session 2026-12-24 at Sable's ask).** Five more branches,
+`mc<version>-fabric`, each off its NeoForge line, in `../CityWorld-Zoo-worktrees/mc<version>-fabric`; the jar is
+`cityworld_zoo-<v>+mc<mc>-fabric.jar`. Loom (`fabric-loom` with Mojang mappings on the 1.21 lines,
+`net.fabricmc.fabric-loom` on 26.x); JDKs from `../CityWorld-ReForged/tools` (`tools/` here is art tools). The
+entities, goals, models, sounds and data are the NeoForge line's, and the `neoforge` package keeps its name. What
+differs: `ZooConfig` reads and writes `config/cityworld_zoo-common.toml` itself (same names; read at server start, so
+every change is a restart); natural spawns go through Fabric's `BiomeModifications` instead of the biome modifier
+JSON; registration is direct (`Registry.register`), so `EntityType.Builder.build()` takes no id on 1.21.1 (with one
+it logs "No data fixer registered" per species). The self-test finds `Mob.finalizeSpawn` by its parameter types: a
+production Fabric server runs intermediary names, and a lookup by name finds nothing. `scripts/selftest.sh [port]`
+there runs a PRODUCTION Fabric server (`gradlew runSelfTest`, the jar as shipped, with that line's CityWorld Fabric
+jar when it is built); a production client look is `gradlew prodClient` driven by the CityWorld Compass repo's
+`devtools/shotmod-fabric` (rig on Vivo: `~/dev/CityWorld-addons-fabric`).
+
 Before a release, `./gradlew runServer -Pselftest` in every worktree in turn (the port is shared) and `./deploy.sh` from each.
 
 ## Releasing
@@ -114,7 +128,7 @@ Before a release, `./gradlew runServer -Pselftest` in every worktree in turn (th
 CurseForge project **1745522** (https://www.curseforge.com/minecraft/mc-mods/cityworld-zoo). The store page
 is `CURSEFORGE.md`; its images are `docs/` on GitHub (`wordmark-850.png`, `screenshots/`, repo public since
 2026-10-15). Release day (on every branch; `mod_version` is shared): `mod_version`, dated CHANGELOG heading, rot sweep (`grep -rn "not yet\|to come"`),
-build, self-test, commit, `git tag -a vX.Y.Z`, `gh release create` with the five jars (one per line, named `+mc<version>`) and the CHANGELOG section as
+build, self-test, commit, `git tag -a vX.Y.Z`, `gh release create` with the ten jars (one per line and loader, named `+mc<version>` and `+mc<version>-fabric`; the upload script reads the loader from that suffix) and the CHANGELOG section as
 notes; publishing fires `.github/workflows/curseforge.yml` (`CURSEFORGE_TOKEN` secret and
 `CURSEFORGE_PROJECT_ID` variable are set), which runs `scripts/curseforge-upload.sh` per jar. A 200 is
 acceptance, not publication; never handle the token. The workflow's `only` input re-uploads one line by the `+mc<version>` suffix (a substring

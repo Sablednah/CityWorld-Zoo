@@ -77,7 +77,7 @@ cub defence are switches too, with the hunters' keenness and rest time beside th
 ## With CityWorld
 
 Install [CityWorld ReForged](https://www.curseforge.com/minecraft/mc-mods/cityworld-reforged) 6.4.0 or
-newer beside it and the city's zoos fill with them: giraffes behind a taller fence, an elephant in a big
+newer (7.7.1 or newer on Fabric) beside it and the city's zoos fill with them: giraffes behind a taller fence, an elephant in a big
 paddock or a sunken pit, lions on a savanna lot, macaques in the trees, a bear on the rockery. Each
 animal ships its own habitat and sign text; CityWorld's catalog picks from them and its own. No
 configuration. `/cityfind lot zoo` finds the nearest one.
@@ -102,8 +102,11 @@ a mod that makes variants of creatures (an infected lion, say) can use them as-i
 | 26.2 | 26.2.0.72+ | 25 |
 | 26.3 | 26.3.0.58-beta+ | 25 |
 
-There is **a jar per Minecraft version**, named for the one it was built against; take the one that matches
-your server.
+On **Fabric**: the same five Minecraft versions, Fabric Loader 0.16 or newer and
+[Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api).
+
+There is **a jar per Minecraft version and loader**, named for what it was built against (`+mc26.2` for NeoForge,
+`+mc26.2-fabric` for Fabric); take the one that matches your server.
 
 **Install on the server and on every client.** These are new creatures, so a client without the mod
 cannot join. Commands for operators: `/zoo status` (which build this is), `/zoo count [radius]`.
@@ -114,5 +117,5 @@ MIT, by **Sablednah**. Source: **[github.com/Sablednah/CityWorld-Zoo](https://gi
 
 All models, textures and spawn eggs are original work. The animal sounds are cut from recordings on
 [Pixabay](https://pixabay.com/) under the Pixabay Content License; the full list is in the jar at
-`assets/cityworld_zoo/sounds/CREDITS.md`. Nothing is taken from the games or films these animals
+`assets/cityworld_zoo/sounds/credits.md`. Nothing is taken from the games or films these animals
 remember.

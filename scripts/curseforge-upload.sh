@@ -17,6 +17,14 @@ BASE="https://minecraft.curseforge.com"
 
 JAR="${1:?usage: curseforge-upload.sh <jar> <minecraft-version> <changelog-file> [release-type]}"
 MC_VERSION="${2:?missing minecraft version, e.g. 26.2}"
+
+# A Fabric jar carries its loader after the Minecraft version: cityworld_zoo-1.1.0+mc1.21.1-fabric.jar gives the workflow
+# "1.21.1-fabric". The Minecraft version is the part before the dash, and the loader is the part after it; with no
+# dash the loader follows from the Minecraft version, as it always has (below). The rule is CityWorld ReForged's.
+LOADER_SUFFIX=""
+case "$MC_VERSION" in
+    *-*) LOADER_SUFFIX="${MC_VERSION#*-}"; MC_VERSION="${MC_VERSION%%-*}" ;;
+esac
 CHANGELOG_FILE="${3:?missing changelog file}"
 RELEASE_TYPE="${4:-release}"
 
@@ -46,9 +54,20 @@ if [ -z "$MC_ID" ]; then
     exit 1
 fi
 
-# The modloader tag, so the file is filtered correctly on the site.
-LOADER_ID="$(jq -r 'map(select(.name == "NeoForge")) | .[0].id // empty' <<<"$VERSIONS_JSON")"
-[ -n "$LOADER_ID" ] || echo "!! Warning: no 'NeoForge' modloader tag found; uploading without it." >&2
+# The modloader tag, so the file is filtered correctly on the site: NeoForge, unless the jar says otherwise.
+# A jar that says its loader in the name (the Fabric lines) wins: keyed off the Minecraft version alone, a Fabric jar
+# would go up as NeoForge. An unknown suffix stops the upload rather than guess.
+case "$LOADER_SUFFIX" in
+    fabric) LOADER=Fabric ;;
+    "")
+        LOADER=NeoForge
+        ;;
+    *)
+        echo "!! Unknown loader '$LOADER_SUFFIX' in the jar's version '$MC_VERSION-$LOADER_SUFFIX'." >&2
+        exit 1 ;;
+esac
+LOADER_ID="$(jq -r --arg l "$LOADER" 'map(select(.name == $l)) | .[0].id // empty' <<<"$VERSIONS_JSON")"
+[ -n "$LOADER_ID" ] || echo "!! Warning: no '$LOADER' modloader tag found; uploading without it." >&2
 
 # CurseForge rejects an upload that names no environment ("You must select at least one version from
 # the environment group of versions"). CityWorld: Zoo adds creatures, so it is required on both the
@@ -72,7 +91,7 @@ JAVA_ID="$(jq -r --arg j "Java $JAVA_VERSION" 'map(select(.name == $j)) | .[0].i
 [ -n "$JAVA_ID" ] || echo "!! Warning: CurseForge does not list 'Java $JAVA_VERSION'; uploading without a Java tag." >&2
 
 GAME_VERSIONS="[$MC_ID${LOADER_ID:+,$LOADER_ID},$CLIENT_ID,$SERVER_ID${JAVA_ID:+,$JAVA_ID}]"
-echo "   Minecraft $MC_VERSION = $MC_ID${LOADER_ID:+, NeoForge = $LOADER_ID}, Client = $CLIENT_ID, Server = $SERVER_ID${JAVA_ID:+, Java $JAVA_VERSION = $JAVA_ID}"
+echo "   Minecraft $MC_VERSION = $MC_ID${LOADER_ID:+, $LOADER = $LOADER_ID}, Client = $CLIENT_ID, Server = $SERVER_ID${JAVA_ID:+, Java $JAVA_VERSION = $JAVA_ID}"
 
 # "CityWorld: Zoo 1.0.0 / MC 26.2" reads far better in the file list than the raw filename does. The
 # mod version comes out of the filename (cityworld_zoo-1.0.0+mc26.2.jar), falling back to the whole
@@ -80,8 +99,17 @@ echo "   Minecraft $MC_VERSION = $MC_ID${LOADER_ID:+, NeoForge = $LOADER_ID}, Cl
 MOD_VERSION="$(basename "$JAR" .jar | sed -n 's/^cityworld_zoo-\(.*\)+mc.*$/\1/p')"
 if [ -n "$MOD_VERSION" ]; then
     DISPLAY_NAME="CityWorld: Zoo $MOD_VERSION / MC $MC_VERSION"
+    # Two jars of one Minecraft version must not read the same in the file list.
+    [ "$LOADER" = "Fabric" ] && DISPLAY_NAME="$DISPLAY_NAME (Fabric)"
 else
     DISPLAY_NAME="$(basename "$JAR" .jar)"
+fi
+
+# A Fabric jar needs Fabric API (curseforge.com/minecraft/mc-mods/fabric-api, project 306612), so the file page says
+# so; relations go by slug. CityWorld is optional for the zoo and is not listed.
+RELATIONS=null
+if [ "$LOADER" = "Fabric" ]; then
+    RELATIONS='{"projects":[{"slug":"fabric-api","type":"requiredDependency"}]}'
 fi
 
 METADATA="$(jq -n \
@@ -89,8 +117,10 @@ METADATA="$(jq -n \
     --arg displayName "$DISPLAY_NAME" \
     --arg releaseType "$RELEASE_TYPE" \
     --argjson gameVersions "$GAME_VERSIONS" \
+    --argjson relations "$RELATIONS" \
     '{changelog: $changelog, changelogType: "markdown", displayName: $displayName,
-      releaseType: $releaseType, gameVersions: $gameVersions}')"
+      releaseType: $releaseType, gameVersions: $gameVersions}
+     + (if $relations == null then {} else {relations: $relations} end)')"
 
 if [ -n "${CURSEFORGE_DEBUG:-}" ]; then
     # The metadata carries no credentials, so it is safe to print when diagnosing a rejection.

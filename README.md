@@ -2,7 +2,7 @@
 
 # CityWorld: Zoo
 
-Zoo animals from zombie media, for NeoForge: **giraffe** and **rhesus macaque** (The Last of Us), **zebra**
+Zoo animals from zombie media, for NeoForge and Fabric: **giraffe** and **rhesus macaque** (The Last of Us), **zebra**
 (The Last of Us Part II), **deer** (The Last of Us, I Am Legend), **lion** (I Am Legend, 12 Monkeys,
 Resident Evil Outbreak), **tiger** (The Walking Dead), **elephant** (Resident Evil Outbreak) and a
 **brown bear**.
@@ -20,8 +20,11 @@ CityWorld is optional.
 | 26.2 | 26.2.0.72+ | 25 |
 | 26.3 | 26.3.0.58-beta+ | 25 |
 
-There is **a jar per Minecraft version**, named for the one it was built against; take the one that matches
-your server.
+On **Fabric**: the same five Minecraft versions, Fabric Loader 0.16 or newer and
+[Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api).
+
+There is **a jar per Minecraft version and loader**, named for what it was built against (`+mc26.2` for NeoForge,
+`+mc26.2-fabric` for Fabric); take the one that matches your server.
 
 Install on the server **and** every client: these are new creatures, so a client without the mod cannot
 join. Commands: `/zoo status` and `/zoo count [radius]` (operators).
