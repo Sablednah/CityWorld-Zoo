@@ -7,7 +7,7 @@ import net.minecraft.sounds.SoundEvent;
 
 /**
  * The animals' own sound events. Each is defined in {@code assets/cityworld_zoo/sounds.json}, where its takes
- * are either files under {@code assets/cityworld_zoo/sounds/} (credited in {@code sounds/CREDITS.md}) or
+ * are either files under {@code assets/cityworld_zoo/sounds/} (credited in {@code sounds/credits.md}) or
  * vanilla sound events borrowed by reference. A species whose sounds are still vanilla stand-ins names the
  * vanilla events directly in its class; it moves here when it gets takes of its own.
  */
