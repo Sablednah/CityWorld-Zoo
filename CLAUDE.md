@@ -134,6 +134,12 @@ notes; publishing fires `.github/workflows/curseforge.yml` (`CURSEFORGE_TOKEN` s
 acceptance, not publication; never handle the token. The workflow's `only` input re-uploads one line by the `+mc<version>` suffix (a substring
 match once sent 1.21.11 twice for `only=mc1.21.1`; CurseForge rejects the duplicate). Then `./deploy.sh`. First release 1.0.0, 2026-10-15.
 
+**1.1.0, 2026-12-25** (released by the CityWorld session at Sable's ask): tag `v1.1.0` (`3a02d1d` on `mc26.2`),
+CurseForge files 10590096–10590106 (ten: NeoForge and Fabric on five versions). The first Fabric jars, and
+`sounds/CREDITS.md` renamed `credits.md` on every line (a Fabric client logged "Invalid path in mod resource-pack"
+for it; with 1.1.0 it does not). Ten self-tests pass (319 on NeoForge, 321 on Fabric), halt/exit scan 0. Not done:
+`./deploy.sh` to the instances.
+
 ## Layout
 
 ```
